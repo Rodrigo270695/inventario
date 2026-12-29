@@ -85,6 +85,8 @@ type AssetsIndexProps = {
     };
     categoriesForSelect: CategoryOption[];
     subcategoriesForSelect: SubcategoryOption[];
+    categoriesForFilter: CategoryOption[];
+    subcategoriesForFilter: SubcategoryOption[];
     modelsForSelect: ModelOption[];
     brandsForSelect: BrandOption[];
     warehousesForSelect: WarehouseOption[];
@@ -220,6 +222,8 @@ export default function AssetsIndex({
     assets,
     categoriesForSelect,
     subcategoriesForSelect,
+    categoriesForFilter,
+    subcategoriesForFilter,
     modelsForSelect,
     brandsForSelect,
     warehousesForSelect,
@@ -239,9 +243,9 @@ export default function AssetsIndex({
     const subcategoriesFilteredByCategory = useMemo(
         () =>
             filters.category_id
-                ? subcategoriesForSelect.filter((s) => s.asset_category_id === filters.category_id)
+                ? subcategoriesForFilter.filter((s) => s.asset_category_id === filters.category_id)
                 : [],
-        [filters.category_id, subcategoriesForSelect]
+        [filters.category_id, subcategoriesForFilter]
     );
     const [searchInput, setSearchInput] = useState(() => {
         const q = filters.q;
@@ -746,7 +750,7 @@ export default function AssetsIndex({
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="_">Todas las categorías</SelectItem>
-                                {categoriesForSelect.map((c) => (
+                                {categoriesForFilter.map((c) => (
                                     <SelectItem key={c.id} value={c.id}>
                                         {c.name} {c.code ? `(${c.code})` : ''}
                                     </SelectItem>

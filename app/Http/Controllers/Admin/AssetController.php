@@ -5,12 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Exports\AssetsExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Asset\AssetRequest;
+use App\Models\AgentReport;
 use App\Models\Asset;
 use App\Models\AssetAssignment;
 use App\Models\AssetBrand;
 use App\Models\AssetCategory;
 use App\Models\AssetComputer;
-use App\Models\AgentReport;
 use App\Models\AssetModel;
 use App\Models\AssetPhoto;
 use App\Models\AssetSubcategory;
@@ -154,6 +154,16 @@ class AssetController extends Controller
             ->whereHas('category', fn ($q) => $q->forFixedAssetForms())
             ->orderBy('name')
             ->get(['id', 'asset_category_id', 'name', 'code']);
+        $categoriesForFilter = AssetCategory::query()
+            ->forAssetIndexFilters()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'code']);
+        $subcategoriesForFilter = AssetSubcategory::query()
+            ->where('is_active', true)
+            ->whereHas('category', fn ($q) => $q->forAssetIndexFilters())
+            ->orderBy('name')
+            ->get(['id', 'asset_category_id', 'name', 'code']);
         $modelsForSelect = AssetModel::query()
             ->where('is_active', true)
             ->with('brand:id,name')
@@ -251,6 +261,8 @@ class AssetController extends Controller
             'assets' => $assets,
             'categoriesForSelect' => $categoriesForSelect,
             'subcategoriesForSelect' => $subcategoriesForSelect,
+            'categoriesForFilter' => $categoriesForFilter,
+            'subcategoriesForFilter' => $subcategoriesForFilter,
             'modelsForSelect' => $modelsForSelect,
             'brandsForSelect' => $brandsForSelect,
             'warehousesForSelect' => $warehousesForSelect,

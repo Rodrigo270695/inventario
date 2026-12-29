@@ -76,6 +76,12 @@ class AssetCategory extends Model
         return $query->where('type', 'minor_asset');
     }
 
+    /** Categorías A y B para el filtro del listado de activos. */
+    public function scopeForAssetIndexFilters(Builder $query): Builder
+    {
+        return $query->whereIn('type', ['fixed_asset', 'minor_asset']);
+    }
+
     /**
      * Categoría «C» — servicios y mantenimiento (formularios de servicios).
      * Incluye `service_maintenance` y, en ERP, filas «CATEGORÍA C» con tipo tributario `other`
