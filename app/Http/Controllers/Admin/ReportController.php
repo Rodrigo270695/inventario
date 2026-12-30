@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Exports\FixedAssetDetailExport;
+use App\Exports\InvoiceSummaryExport;
 use App\Http\Controllers\Controller;
 use App\Services\Reports\FixedAssetDetailReport;
+use App\Services\Reports\InvoiceSummaryReport;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -15,6 +17,7 @@ class ReportController extends Controller
 {
     public function __construct(
         private FixedAssetDetailReport $fixedAssetDetailReport,
+        private InvoiceSummaryReport $invoiceSummaryReport,
     ) {}
 
     public function index(Request $request): Response
@@ -63,6 +66,39 @@ class ReportController extends Controller
 
         return Excel::download(
             new FixedAssetDetailExport($rows, $filters),
+            $filename,
+            \Maatwebsite\Excel\Excel::XLSX
+        );
+    }
+
+    public function invoiceSummary(Request $request): Response
+    {
+        $this->authorizeView($request);
+
+        $filters = $this->invoiceSummaryReport->filtersFromRequest($request);
+        $result = $this->invoiceSummaryReport->paginate($filters);
+
+        return Inertia::render('admin/reports/invoice-summary', [
+            'rows' => $result['rows'],
+            'totals' => $result['totals'],
+            'pagination' => $result['pagination'],
+            'filters' => $filters,
+            'canExport' => $this->canExport($request),
+            ...$this->invoiceSummaryReport->catalogs($filters),
+        ]);
+    }
+
+    public function exportInvoiceSummary(Request $request): BinaryFileResponse
+    {
+        abort_unless($this->canExport($request), 403);
+
+        $filters = $this->invoiceSummaryReport->filtersFromRequest($request);
+        $rows = $this->invoiceSummaryReport->groupedRows($filters);
+        $totals = $this->invoiceSummaryReport->totals($rows);
+        $filename = 'reporte-resumen-factura-'.$filters['year'].'.xlsx';
+
+        return Excel::download(
+            new InvoiceSummaryExport($rows, $filters, $totals),
             $filename,
             \Maatwebsite\Excel\Excel::XLSX
         );

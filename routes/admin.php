@@ -58,6 +58,12 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::get('reports/fixed-assets-detail/export', [ReportController::class, 'exportFixedAssetDetail'])
         ->middleware(['auth', 'filter.zonals.by.user'])
         ->name('reports.fixed-assets-detail.export');
+    Route::get('reports/invoice-summary', [ReportController::class, 'invoiceSummary'])
+        ->middleware(['auth', 'filter.zonals.by.user'])
+        ->name('reports.invoice-summary');
+    Route::get('reports/invoice-summary/export', [ReportController::class, 'exportInvoiceSummary'])
+        ->middleware(['auth', 'filter.zonals.by.user'])
+        ->name('reports.invoice-summary.export');
     Route::get('depreciation', [DepreciationController::class, 'index'])
         ->middleware('permission:depreciation.view')
         ->name('depreciation.index');

@@ -23,9 +23,9 @@ const REPORTS = [
     {
         title: 'Resumen por factura',
         description: 'Cruce de saldos con contabilidad, agrupado por factura y depreciación mensual.',
-        href: '#',
+        href: '/admin/reports/invoice-summary',
         icon: FileSpreadsheet,
-        ready: false,
+        ready: true,
     },
     {
         title: 'Libro Activo Fijo SUNAT',
