@@ -15,7 +15,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 const REPORTS = [
     {
         title: 'Activos fijos detallado',
-        description: 'Reporte por unidad: PDV, código, factura, valores y depreciación a una fecha de corte.',
+        description: 'Reporte por unidad: PDV, código, factura, valores y depreciación aprobada por año y mes.',
         href: '/admin/reports/fixed-assets-detail',
         icon: TableProperties,
         ready: true,

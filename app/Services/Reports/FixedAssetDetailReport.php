@@ -16,7 +16,16 @@ class FixedAssetDetailReport
 {
     /**
      * @return array{
+     *     period_from: string,
+     *     period_to: string,
+     *     year_from: int,
+     *     month_from: int,
+     *     year_to: int,
+     *     month_to: int,
      *     cutoff_date: string,
+     *     period_start_date: string,
+     *     period_end_date: string,
+     *     is_range: bool,
      *     q: string,
      *     zonal_id: string,
      *     office_id: string,
@@ -27,31 +36,38 @@ class FixedAssetDetailReport
      */
     public function filtersFromRequest(Request $request): array
     {
-        $cutoff = trim((string) $request->input('cutoff_date', ''));
-        if ($cutoff === '' || $cutoff === 'null') {
-            $cutoff = now()->toDateString();
+        $now = now();
+        $periodFrom = $this->normalizePeriod($request->input('period_from'), $now->format('Y-m'));
+        $periodTo = $this->normalizePeriod($request->input('period_to'), $periodFrom);
+
+        if ($periodFrom > $periodTo) {
+            [$periodFrom, $periodTo] = [$periodTo, $periodFrom];
         }
 
-        try {
-            $cutoff = Carbon::parse($cutoff)->toDateString();
-        } catch (\Throwable) {
-            $cutoff = now()->toDateString();
-        }
+        $start = Carbon::createFromFormat('Y-m', $periodFrom)->startOfMonth();
+        $end = Carbon::createFromFormat('Y-m', $periodTo)->endOfMonth();
 
         $perPage = (int) $request->input('per_page', 50);
         if (! in_array($perPage, [25, 50, 100], true)) {
             $perPage = 50;
         }
 
-        $includeMinor = $request->boolean('include_minor');
-
         return [
-            'cutoff_date' => $cutoff,
+            'period_from' => $periodFrom,
+            'period_to' => $periodTo,
+            'year_from' => (int) $start->year,
+            'month_from' => (int) $start->month,
+            'year_to' => (int) $end->year,
+            'month_to' => (int) $end->month,
+            'cutoff_date' => $end->toDateString(),
+            'period_start_date' => $start->toDateString(),
+            'period_end_date' => $end->toDateString(),
+            'is_range' => $periodFrom !== $periodTo,
             'q' => $this->clean($request->input('q')),
             'zonal_id' => $this->clean($request->input('zonal_id')),
             'office_id' => $this->clean($request->input('office_id')),
             'category_id' => $this->clean($request->input('category_id')),
-            'include_minor' => $includeMinor,
+            'include_minor' => $request->boolean('include_minor'),
             'per_page' => $perPage,
         ];
     }
@@ -124,21 +140,23 @@ class FixedAssetDetailReport
 
     /**
      * @param  Collection<int, Asset>  $assets
+     * @param  array<string, mixed>  $filters
      * @return Collection<int, array<string, mixed>>
      */
-    public function rows(Collection $assets, string $cutoffDate): Collection
+    public function rows(Collection $assets, array $filters): Collection
     {
-        $cutoff = Carbon::parse($cutoffDate)->endOfDay();
-
-        return $assets->map(fn (Asset $asset) => $this->mapRow($asset, $cutoff))->values();
+        return $assets->map(fn (Asset $asset) => $this->mapRow($asset, $filters))->values();
     }
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function catalogs(bool $includeMinor): array
+    public function catalogs(array $filters): array
     {
+        $includeMinor = (bool) ($filters['include_minor'] ?? false);
         $types = $includeMinor ? ['fixed_asset', 'minor_asset'] : ['fixed_asset'];
+        $currentYear = (int) now()->year;
 
         return [
             'zonalsForFilter' => Zonal::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']),
@@ -148,18 +166,56 @@ class FixedAssetDetailReport
                 ->whereIn('type', $types)
                 ->orderBy('name')
                 ->get(['id', 'name', 'code', 'type']),
+            'yearsForFilter' => range(2010, $currentYear),
+            'monthsForFilter' => [
+                ['value' => 1, 'label' => 'Enero'],
+                ['value' => 2, 'label' => 'Febrero'],
+                ['value' => 3, 'label' => 'Marzo'],
+                ['value' => 4, 'label' => 'Abril'],
+                ['value' => 5, 'label' => 'Mayo'],
+                ['value' => 6, 'label' => 'Junio'],
+                ['value' => 7, 'label' => 'Julio'],
+                ['value' => 8, 'label' => 'Agosto'],
+                ['value' => 9, 'label' => 'Septiembre'],
+                ['value' => 10, 'label' => 'Octubre'],
+                ['value' => 11, 'label' => 'Noviembre'],
+                ['value' => 12, 'label' => 'Diciembre'],
+            ],
+            'depreciationSummary' => $this->depreciationSummary($filters),
         ];
     }
 
     /**
+     * @param  array<string, mixed>  $filters
+     * @return array{approved_in_range: int, draft_in_range: int, approved_amount_in_range: float}
+     */
+    public function depreciationSummary(array $filters): array
+    {
+        $from = (string) $filters['period_from'];
+        $to = (string) $filters['period_to'];
+
+        $approved = DepreciationEntry::query()
+            ->where('status', 'approved')
+            ->whereBetween('period', [$from, $to]);
+
+        return [
+            'approved_in_range' => (clone $approved)->count(),
+            'draft_in_range' => DepreciationEntry::query()
+                ->where('status', 'draft')
+                ->whereBetween('period', [$from, $to])
+                ->count(),
+            'approved_amount_in_range' => round((float) (clone $approved)->sum('amount'), 2),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    private function mapRow(Asset $asset, Carbon $cutoff): array
+    private function mapRow(Asset $asset, array $filters): array
     {
         $invoice = $this->resolveInvoice($asset);
-        $supplier = $invoice['supplier_name'];
-        $ruc = $invoice['supplier_ruc'];
-        $amounts = $this->resolveAmounts($asset, $cutoff);
+        $amounts = $this->resolveAmounts($asset, (string) $filters['period_from'], (string) $filters['period_to']);
 
         $brand = $asset->model?->brand?->name ?? $asset->brand?->name;
         $model = $asset->model?->name;
@@ -170,8 +226,8 @@ class FixedAssetDetailReport
             'id' => $asset->id,
             'punto_venta' => $asset->warehouse?->office?->name ?? '—',
             'cod_inventario' => $asset->code ?? '—',
-            'ruc_proveedor' => $ruc ?: '—',
-            'razon_social' => $supplier ?: '—',
+            'ruc_proveedor' => $invoice['supplier_ruc'] ?: '—',
+            'razon_social' => $invoice['supplier_name'] ?: '—',
             'factura' => $invoice['invoice_number'] ?: '—',
             'fecha_adquisicion' => $asset->acquisition_date?->format('d/m/Y') ?? '—',
             'tipo_bien' => $asset->category?->name ?? '—',
@@ -225,74 +281,32 @@ class FixedAssetDetailReport
     }
 
     /**
+     * C, D y E salen solo de movimientos aprobados de la vista de depreciación.
+     * SUNAT acepta la depreciación contabilizada; un borrador todavía no forma parte del libro.
+     *
      * @return array{acquisition: ?float, net: ?float, accumulated_before: ?float, month: ?float, accumulated_cutoff: ?float}
      */
-    private function resolveAmounts(Asset $asset, Carbon $cutoff): array
+    private function resolveAmounts(Asset $asset, string $periodFrom, string $periodTo): array
     {
         $acquisition = $asset->acquisition_value !== null ? round((float) $asset->acquisition_value, 2) : null;
-        $period = $cutoff->format('Y-m');
 
         /** @var Collection<int, DepreciationEntry> $entries */
         $entries = $asset->depreciationEntries ?? collect();
 
-        if ($entries->isNotEmpty() && $acquisition !== null) {
-            $before = round((float) $entries->where('period', '<', $period)->sum('amount'), 2);
-            $month = round((float) $entries->where('period', $period)->sum('amount'), 2);
-            $accumulated = round($before + $month, 2);
+        $before = round((float) $entries->filter(fn (DepreciationEntry $entry) => $entry->period < $periodFrom)->sum('amount'), 2);
+        $inRange = round((float) $entries->filter(
+            fn (DepreciationEntry $entry) => $entry->period >= $periodFrom && $entry->period <= $periodTo
+        )->sum('amount'), 2);
+        $accumulated = round($before + $inRange, 2);
 
-            return [
-                'acquisition' => $acquisition,
-                'net' => round(max(0, $acquisition - $accumulated), 2),
-                'accumulated_before' => $before,
-                'month' => $month,
-                'accumulated_cutoff' => $accumulated,
-            ];
-        }
-
-        if ($acquisition !== null && $asset->acquisition_date && (float) ($asset->depreciation_rate ?? 0) > 0) {
-            return $this->theoreticalAmounts($asset, $cutoff, $acquisition);
-        }
-
-        $net = $asset->current_value !== null ? round((float) $asset->current_value, 2) : $acquisition;
-        $accumulated = ($acquisition !== null && $net !== null) ? round(max(0, $acquisition - $net), 2) : null;
+        $net = $acquisition !== null ? round(max(0, $acquisition - $accumulated), 2) : null;
 
         return [
             'acquisition' => $acquisition,
             'net' => $net,
-            'accumulated_before' => $accumulated,
-            'month' => $accumulated !== null ? 0.0 : null,
-            'accumulated_cutoff' => $accumulated,
-        ];
-    }
-
-    /**
-     * @return array{acquisition: float, net: float, accumulated_before: float, month: float, accumulated_cutoff: float}
-     */
-    private function theoreticalAmounts(Asset $asset, Carbon $cutoff, float $acquisition): array
-    {
-        $rate = (float) $asset->depreciation_rate;
-        $residualPct = (float) ($asset->category?->default_residual_value_pct ?? 0);
-        $residual = round($acquisition * ($residualPct / 100), 2);
-        $monthly = round(($acquisition * ($rate / 100)) / 12, 2);
-        $maxDepreciable = max(0, $acquisition - $residual);
-
-        $start = $asset->acquisition_date->copy()->startOfMonth();
-        $cutoffMonth = $cutoff->copy()->startOfMonth();
-        $monthsUntilPrev = $start->greaterThan($cutoffMonth)
-            ? 0
-            : $start->diffInMonths($cutoffMonth);
-
-        $accumulatedBefore = round(min($maxDepreciable, $monthly * $monthsUntilPrev), 2);
-        $remaining = max(0, $maxDepreciable - $accumulatedBefore);
-        $month = $start->greaterThan($cutoffMonth) ? 0.0 : round(min($monthly, $remaining), 2);
-        $accumulated = round($accumulatedBefore + $month, 2);
-
-        return [
-            'acquisition' => $acquisition,
-            'net' => round(max($residual, $acquisition - $accumulated), 2),
-            'accumulated_before' => $accumulatedBefore,
-            'month' => $month,
-            'accumulated_cutoff' => $accumulated,
+            'accumulated_before' => $acquisition !== null ? $before : null,
+            'month' => $acquisition !== null ? $inRange : null,
+            'accumulated_cutoff' => $acquisition !== null ? $accumulated : null,
         ];
     }
 
@@ -338,6 +352,23 @@ class FixedAssetDetailReport
         }
 
         return null;
+    }
+
+    private function normalizePeriod(mixed $value, string $fallback): string
+    {
+        $value = $this->clean($value);
+        if (preg_match('/^\d{4}-\d{2}$/', $value) === 1) {
+            try {
+                $parsed = Carbon::createFromFormat('Y-m', $value);
+                if ($parsed && $parsed->format('Y-m') === $value) {
+                    return $value;
+                }
+            } catch (\Throwable) {
+                return $fallback;
+            }
+        }
+
+        return $fallback;
     }
 
     private function clean(mixed $value): string

@@ -33,7 +33,7 @@ class ReportController extends Controller
         $filters = $this->fixedAssetDetailReport->filtersFromRequest($request);
         $query = $this->fixedAssetDetailReport->query($filters);
         $paginator = $query->paginate($filters['per_page'])->withQueryString();
-        $rows = $this->fixedAssetDetailReport->rows($paginator->getCollection(), $filters['cutoff_date']);
+        $rows = $this->fixedAssetDetailReport->rows($paginator->getCollection(), $filters);
 
         return Inertia::render('admin/reports/fixed-assets-detail', [
             'rows' => $rows,
@@ -48,7 +48,7 @@ class ReportController extends Controller
             ],
             'filters' => $filters,
             'canExport' => $this->canExport($request),
-            ...$this->fixedAssetDetailReport->catalogs((bool) $filters['include_minor']),
+            ...$this->fixedAssetDetailReport->catalogs($filters),
         ]);
     }
 
@@ -58,11 +58,11 @@ class ReportController extends Controller
 
         $filters = $this->fixedAssetDetailReport->filtersFromRequest($request);
         $assets = $this->fixedAssetDetailReport->query($filters)->get();
-        $rows = $this->fixedAssetDetailReport->rows($assets, $filters['cutoff_date']);
-        $filename = 'reporte-activos-fijos-detallado-'.$filters['cutoff_date'].'.xlsx';
+        $rows = $this->fixedAssetDetailReport->rows($assets, $filters);
+        $filename = 'reporte-activos-fijos-detallado-'.$filters['period_from'].'-'.$filters['period_to'].'.xlsx';
 
         return Excel::download(
-            new FixedAssetDetailExport($rows, $filters['cutoff_date']),
+            new FixedAssetDetailExport($rows, $filters),
             $filename,
             \Maatwebsite\Excel\Excel::XLSX
         );

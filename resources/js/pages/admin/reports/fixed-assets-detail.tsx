@@ -5,7 +5,6 @@ import type { DataTableColumn } from '@/components/data-table';
 import { DataTable } from '@/components/data-table';
 import { SearchFilter } from '@/components/search-filter';
 import { TablePagination } from '@/components/table-pagination';
-import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -39,7 +38,16 @@ type ReportRow = {
 };
 
 type Filters = {
+    period_from: string;
+    period_to: string;
+    year_from: number;
+    month_from: number;
+    year_to: number;
+    month_to: number;
     cutoff_date: string;
+    period_start_date: string;
+    period_end_date: string;
+    is_range: boolean;
     q: string;
     zonal_id: string;
     office_id: string;
@@ -49,6 +57,7 @@ type Filters = {
 };
 
 type Option = { id: string; name: string; code?: string | null; zonal_id?: string };
+type MonthOption = { value: number; label: string };
 
 type PageProps = {
     rows: ReportRow[];
@@ -66,6 +75,13 @@ type PageProps = {
     zonalsForFilter: Option[];
     officesForFilter: Option[];
     categoriesForFilter: Option[];
+    yearsForFilter: number[];
+    monthsForFilter: MonthOption[];
+    depreciationSummary: {
+        approved_in_range: number;
+        draft_in_range: number;
+        approved_amount_in_range: number;
+    };
 };
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -81,9 +97,18 @@ function money(value: number | null): string {
     return new Intl.NumberFormat('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 }
 
+function toPeriod(year: number, month: number): string {
+    return `${year}-${String(month).padStart(2, '0')}`;
+}
+
+function formatDate(value: string): string {
+    return value.split('-').reverse().join('/');
+}
+
 function buildUrl(filters: Filters, page = 1): string {
     const search = new URLSearchParams();
-    search.set('cutoff_date', filters.cutoff_date);
+    search.set('period_from', filters.period_from);
+    search.set('period_to', filters.period_to);
     if (filters.q) search.set('q', filters.q);
     if (filters.zonal_id) search.set('zonal_id', filters.zonal_id);
     if (filters.office_id) search.set('office_id', filters.office_id);
@@ -96,7 +121,8 @@ function buildUrl(filters: Filters, page = 1): string {
 
 function buildExportUrl(filters: Filters): string {
     const search = new URLSearchParams();
-    search.set('cutoff_date', filters.cutoff_date);
+    search.set('period_from', filters.period_from);
+    search.set('period_to', filters.period_to);
     if (filters.q) search.set('q', filters.q);
     if (filters.zonal_id) search.set('zonal_id', filters.zonal_id);
     if (filters.office_id) search.set('office_id', filters.office_id);
@@ -113,6 +139,9 @@ export default function FixedAssetsDetailReport({
     zonalsForFilter,
     officesForFilter,
     categoriesForFilter,
+    yearsForFilter,
+    monthsForFilter,
+    depreciationSummary,
 }: PageProps) {
     const [searchInput, setSearchInput] = useState(filters.q ?? '');
     const officesFiltered = useMemo(
@@ -121,7 +150,14 @@ export default function FixedAssetsDetailReport({
     );
 
     const applyFilters = (next: Partial<Filters> & { page?: number }) => {
-        router.get(buildUrl({ ...filters, ...next }, next.page ?? 1), {}, { preserveState: true, preserveScroll: true });
+        const merged = { ...filters, ...next };
+        const periodFrom = next.period_from ?? toPeriod(merged.year_from, merged.month_from);
+        const periodTo = next.period_to ?? toPeriod(merged.year_to, merged.month_to);
+        router.get(
+            buildUrl({ ...merged, period_from: periodFrom, period_to: periodTo }, next.page ?? 1),
+            {},
+            { preserveState: true, preserveScroll: true }
+        );
     };
 
     useEffect(() => {
@@ -138,6 +174,10 @@ export default function FixedAssetsDetailReport({
         }, SEARCH_DEBOUNCE_MS);
         return () => window.clearTimeout(timer);
     }, [searchInput, filters.q]);
+
+    const startLabel = formatDate(filters.period_start_date);
+    const endLabel = formatDate(filters.period_end_date);
+    const depPeriodLabel = filters.is_range ? '(D) Dep. periodo' : '(D) Dep. mes';
 
     const columns: DataTableColumn<ReportRow>[] = [
         { key: 'punto_venta', label: 'Punto de venta', className: 'whitespace-nowrap' },
@@ -166,19 +206,19 @@ export default function FixedAssetsDetailReport({
         },
         {
             key: 'depreciacion_inicio_mes',
-            label: 'C=A-B',
+            label: `C al ${startLabel}`,
             className: 'whitespace-nowrap',
             render: (row) => money(row.depreciacion_inicio_mes),
         },
         {
             key: 'depreciacion_mes',
-            label: '(D) Dep. mes',
+            label: depPeriodLabel,
             className: 'whitespace-nowrap',
             render: (row) => money(row.depreciacion_mes),
         },
         {
             key: 'depreciacion_acumulada',
-            label: 'E=C+D',
+            label: `E al ${endLabel}`,
             className: 'whitespace-nowrap',
             render: (row) => money(row.depreciacion_acumulada),
         },
@@ -196,7 +236,7 @@ export default function FixedAssetsDetailReport({
                             <span className="absolute bottom-0 left-0 h-0.5 w-8 rounded-full bg-inv-primary" />
                         </h1>
                         <p className="text-muted-foreground mt-3 text-sm">
-                            Reporte por unidad al {filters.cutoff_date.split('-').reverse().join('/')}. Incluye factura, valores y depreciación.
+                            Periodo del {startLabel} al {endLabel}. C, D y E salen de la depreciación aprobada.
                         </p>
                     </div>
                     {canExport && (
@@ -211,13 +251,67 @@ export default function FixedAssetsDetailReport({
                 </div>
 
                 <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
-                    <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-6">
-                        <Input
-                            type="date"
-                            value={filters.cutoff_date}
-                            onChange={(e) => applyFilters({ cutoff_date: e.target.value, page: 1 })}
-                            className="h-9"
-                        />
+                    <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+                        <Select
+                            value={String(filters.year_from)}
+                            onValueChange={(v) => applyFilters({ year_from: Number(v), period_from: toPeriod(Number(v), filters.month_from), page: 1 })}
+                        >
+                            <SelectTrigger className="h-9">
+                                <SelectValue placeholder="Año desde" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {yearsForFilter.map((year) => (
+                                    <SelectItem key={`from-${year}`} value={String(year)}>
+                                        Desde {year}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <Select
+                            value={String(filters.month_from)}
+                            onValueChange={(v) => applyFilters({ month_from: Number(v), period_from: toPeriod(filters.year_from, Number(v)), page: 1 })}
+                        >
+                            <SelectTrigger className="h-9">
+                                <SelectValue placeholder="Mes desde" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {monthsForFilter.map((month) => (
+                                    <SelectItem key={`from-m-${month.value}`} value={String(month.value)}>
+                                        {month.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <Select
+                            value={String(filters.year_to)}
+                            onValueChange={(v) => applyFilters({ year_to: Number(v), period_to: toPeriod(Number(v), filters.month_to), page: 1 })}
+                        >
+                            <SelectTrigger className="h-9">
+                                <SelectValue placeholder="Año hasta" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {yearsForFilter.map((year) => (
+                                    <SelectItem key={`to-${year}`} value={String(year)}>
+                                        Hasta {year}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <Select
+                            value={String(filters.month_to)}
+                            onValueChange={(v) => applyFilters({ month_to: Number(v), period_to: toPeriod(filters.year_to, Number(v)), page: 1 })}
+                        >
+                            <SelectTrigger className="h-9">
+                                <SelectValue placeholder="Mes hasta" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {monthsForFilter.map((month) => (
+                                    <SelectItem key={`to-m-${month.value}`} value={String(month.value)}>
+                                        {month.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                         <SearchFilter
                             value={searchInput}
                             onChange={setSearchInput}
@@ -284,6 +378,13 @@ export default function FixedAssetsDetailReport({
                             </SelectContent>
                         </Select>
                     </div>
+                    <p className="text-muted-foreground mt-3 text-xs">
+                        Un mismo mes en desde y hasta cierra ese mes. Un rango suma la depreciación aprobada de todos los meses incluidos.
+                        Movimientos aprobados del periodo: {depreciationSummary.approved_in_range} por {money(depreciationSummary.approved_amount_in_range)}.
+                        {depreciationSummary.draft_in_range > 0
+                            ? ` Hay ${depreciationSummary.draft_in_range} movimiento(s) en borrador; no entran al reporte hasta aprobarlos.`
+                            : ''}
+                    </p>
                 </div>
 
                 <div className="rounded-xl border border-border bg-card shadow-sm">
@@ -296,7 +397,7 @@ export default function FixedAssetsDetailReport({
                             columns={columns}
                             data={rows}
                             keyExtractor={(row) => row.id}
-                            emptyMessage="No hay activos para este corte."
+                            emptyMessage="No hay activos para este periodo."
                         />
                     </div>
                     <div className="px-3 py-3">

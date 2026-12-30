@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
@@ -18,10 +19,11 @@ class FixedAssetDetailExport implements FromCollection, WithColumnWidths, WithEv
 {
     /**
      * @param  Collection<int, array<string, mixed>>  $rows
+     * @param  array<string, mixed>  $filters
      */
     public function __construct(
         private Collection $rows,
-        private string $cutoffDate,
+        private array $filters,
     ) {}
 
     public function title(): string
@@ -54,9 +56,11 @@ class FixedAssetDetailExport implements FromCollection, WithColumnWidths, WithEv
 
     public function headings(): array
     {
-        $cutoff = \Carbon\Carbon::parse($this->cutoffDate);
-        $monthStart = $cutoff->copy()->startOfMonth()->format('d.m.Y');
-        $cutoffLabel = $cutoff->format('d.m.Y');
+        $startLabel = Carbon::parse((string) $this->filters['period_start_date'])->format('d.m.Y');
+        $endLabel = Carbon::parse((string) $this->filters['period_end_date'])->format('d.m.Y');
+        $periodDepLabel = ! empty($this->filters['is_range'])
+            ? '(D) Depreciacion del Periodo'
+            : '(D) Depreciacion del Mes';
 
         return [
             'Punto de Venta',
@@ -73,9 +77,9 @@ class FixedAssetDetailExport implements FromCollection, WithColumnWidths, WithEv
             'Almacen Bien',
             '(A) Activo Adquisicion',
             '(B) Activo Neto',
-            "C=A-B Depreciacion al {$monthStart}",
-            '(D) Depreciacion del Mes',
-            "E=C+D Depreciacion Acumulado {$cutoffLabel}",
+            "C=A-B Depreciacion al {$startLabel}",
+            $periodDepLabel,
+            "E=C+D Depreciacion Acumulado {$endLabel}",
         ];
     }
 
@@ -112,15 +116,18 @@ class FixedAssetDetailExport implements FromCollection, WithColumnWidths, WithEv
         return [
             AfterSheet::class => function (AfterSheet $event): void {
                 $sheet = $event->sheet->getDelegate();
-                $sheet->insertNewRowBefore(1, 2);
-                $cutoffLabel = \Carbon\Carbon::parse($this->cutoffDate)->format('d.m.Y');
+                $sheet->insertNewRowBefore(1, 3);
+                $startLabel = Carbon::parse((string) $this->filters['period_start_date'])->format('d.m.Y');
+                $endLabel = Carbon::parse((string) $this->filters['period_end_date'])->format('d.m.Y');
                 $sheet->setCellValue('A1', 'Reporte Detallado por Unidad de los Activos Fijos');
-                $sheet->setCellValue('A2', 'Reporte al '.$cutoffLabel);
+                $sheet->setCellValue('A2', 'Periodo del '.$startLabel.' al '.$endLabel);
+                $sheet->setCellValue('A3', 'C, D y E se obtienen de los movimientos de depreciacion aprobados.');
                 $sheet->mergeCells('A1:Q1');
                 $sheet->mergeCells('A2:Q2');
+                $sheet->mergeCells('A3:Q3');
                 $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
                 $sheet->getStyle('A2')->getFont()->setBold(true);
-                $sheet->getStyle('A3:Q3')->applyFromArray([
+                $sheet->getStyle('A4:Q4')->applyFromArray([
                     'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
                     'fill' => [
                         'fillType' => Fill::FILL_SOLID,
@@ -128,8 +135,8 @@ class FixedAssetDetailExport implements FromCollection, WithColumnWidths, WithEv
                     ],
                     'alignment' => ['wrapText' => true, 'vertical' => Alignment::VERTICAL_CENTER],
                 ]);
-                $sheet->getRowDimension(3)->setRowHeight(32);
-                $sheet->freezePane('A4');
+                $sheet->getRowDimension(4)->setRowHeight(32);
+                $sheet->freezePane('A5');
             },
         ];
     }
