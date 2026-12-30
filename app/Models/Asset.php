@@ -71,6 +71,16 @@ class Asset extends Model
         return $this->belongsTo(PurchaseItem::class, 'purchase_item_id');
     }
 
+    public function stockEntryItem(): HasOne
+    {
+        return $this->hasOne(StockEntryItem::class, 'asset_id');
+    }
+
+    public function depreciationEntries(): HasMany
+    {
+        return $this->hasMany(DepreciationEntry::class, 'asset_id');
+    }
+
     public function warehouse(): BelongsTo
     {
         return $this->belongsTo(Warehouse::class, 'warehouse_id');

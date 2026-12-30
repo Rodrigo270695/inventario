@@ -171,6 +171,8 @@ class PermissionSeeder extends Seeder
         'inventory_counts.close',
         'inventory_counts.export',
         'alerts.view',
+        'reports.view',
+        'reports.export',
         'depreciation.view',
         'depreciation.create',
         'depreciation.update',

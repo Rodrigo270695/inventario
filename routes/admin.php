@@ -23,6 +23,7 @@ use App\Http\Controllers\Admin\PreventiveMaintenanceController;
 use App\Http\Controllers\Admin\PurchaseOrderController;
 use App\Http\Controllers\Admin\RepairShopController;
 use App\Http\Controllers\Admin\RepairTicketController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\StockEntryController;
@@ -48,6 +49,15 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::post('alerts/notifications/{notification}/read', [AlertController::class, 'markNotificationRead'])
         ->middleware('permission:alerts.view')
         ->name('alerts.notifications.read');
+    Route::get('reports', [ReportController::class, 'index'])
+        ->middleware(['auth', 'filter.zonals.by.user'])
+        ->name('reports.index');
+    Route::get('reports/fixed-assets-detail', [ReportController::class, 'fixedAssetDetail'])
+        ->middleware(['auth', 'filter.zonals.by.user'])
+        ->name('reports.fixed-assets-detail');
+    Route::get('reports/fixed-assets-detail/export', [ReportController::class, 'exportFixedAssetDetail'])
+        ->middleware(['auth', 'filter.zonals.by.user'])
+        ->name('reports.fixed-assets-detail.export');
     Route::get('depreciation', [DepreciationController::class, 'index'])
         ->middleware('permission:depreciation.view')
         ->name('depreciation.index');

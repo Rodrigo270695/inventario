@@ -74,7 +74,7 @@ const LICENCIAS_ITEMS = [
 const ALERTAS_ITEMS = [
     { title: 'Alertas', href: '/admin/alerts', icon: AlertTriangle, permission: 'alerts.view' },
     { title: 'Depreciación', href: '/admin/depreciation', icon: TrendingDown, permission: 'depreciation.view' },
-    { title: 'Reportes', href: '/reports', icon: BarChart3, permission: 'roles.view' },
+    { title: 'Reportes', href: '/admin/reports', icon: BarChart3, permission: 'reports.view', permissionsAny: ['reports.view', 'assets.view'] },
 ];
 
 export function AppSidebar() {

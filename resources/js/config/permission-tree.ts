@@ -251,6 +251,14 @@ export const PERMISSION_TREE: PermissionTreeNode[] = [
                 ],
             },
             {
+                key: 'reports',
+                label: 'Reportes',
+                children: [
+                    { key: 'reports.view', label: 'Ver reportes', permission: 'reports.view' },
+                    { key: 'reports.export', label: 'Exportar reportes', permission: 'reports.export' },
+                ],
+            },
+            {
                 key: 'depreciation',
                 label: 'Depreciación',
                 children: [
@@ -488,6 +496,7 @@ export const SIDEBAR_PREVIEW_SECTIONS: Array<{
         label: 'Alertas y reportes',
         items: [
             { title: 'Alertas', permission: 'alerts.view' },
+            { title: 'Reportes', permission: 'reports.view' },
             { title: 'Depreciación', permission: 'depreciation.view' },
         ],
     },
