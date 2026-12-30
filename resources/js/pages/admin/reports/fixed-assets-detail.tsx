@@ -251,12 +251,12 @@ export default function FixedAssetsDetailReport({
                 </div>
 
                 <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
-                    <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+                    <div className="flex flex-wrap items-center gap-2">
                         <Select
                             value={String(filters.year_from)}
                             onValueChange={(v) => applyFilters({ year_from: Number(v), period_from: toPeriod(Number(v), filters.month_from), page: 1 })}
                         >
-                            <SelectTrigger className="h-9">
+                            <SelectTrigger className="h-9 w-[8.5rem]">
                                 <SelectValue placeholder="Año desde" />
                             </SelectTrigger>
                             <SelectContent>
@@ -271,7 +271,7 @@ export default function FixedAssetsDetailReport({
                             value={String(filters.month_from)}
                             onValueChange={(v) => applyFilters({ month_from: Number(v), period_from: toPeriod(filters.year_from, Number(v)), page: 1 })}
                         >
-                            <SelectTrigger className="h-9">
+                            <SelectTrigger className="h-9 w-[9.25rem]">
                                 <SelectValue placeholder="Mes desde" />
                             </SelectTrigger>
                             <SelectContent>
@@ -286,7 +286,7 @@ export default function FixedAssetsDetailReport({
                             value={String(filters.year_to)}
                             onValueChange={(v) => applyFilters({ year_to: Number(v), period_to: toPeriod(Number(v), filters.month_to), page: 1 })}
                         >
-                            <SelectTrigger className="h-9">
+                            <SelectTrigger className="h-9 w-[8.5rem]">
                                 <SelectValue placeholder="Año hasta" />
                             </SelectTrigger>
                             <SelectContent>
@@ -301,7 +301,7 @@ export default function FixedAssetsDetailReport({
                             value={String(filters.month_to)}
                             onValueChange={(v) => applyFilters({ month_to: Number(v), period_to: toPeriod(filters.year_to, Number(v)), page: 1 })}
                         >
-                            <SelectTrigger className="h-9">
+                            <SelectTrigger className="h-9 w-[9.25rem]">
                                 <SelectValue placeholder="Mes hasta" />
                             </SelectTrigger>
                             <SelectContent>
@@ -316,12 +316,13 @@ export default function FixedAssetsDetailReport({
                             value={searchInput}
                             onChange={setSearchInput}
                             placeholder="Buscar código, serie o modelo"
+                            className="w-full sm:w-64"
                         />
                         <Select
                             value={filters.zonal_id === '' ? '_' : filters.zonal_id}
                             onValueChange={(v) => applyFilters({ zonal_id: v === '_' ? '' : v, office_id: '', page: 1 })}
                         >
-                            <SelectTrigger className="h-9">
+                            <SelectTrigger className="h-9 w-[11.5rem]">
                                 <SelectValue placeholder="Zonal" />
                             </SelectTrigger>
                             <SelectContent>
@@ -337,7 +338,7 @@ export default function FixedAssetsDetailReport({
                             value={filters.office_id === '' ? '_' : filters.office_id}
                             onValueChange={(v) => applyFilters({ office_id: v === '_' ? '' : v, page: 1 })}
                         >
-                            <SelectTrigger className="h-9">
+                            <SelectTrigger className="h-9 w-[12rem]">
                                 <SelectValue placeholder="Oficina" />
                             </SelectTrigger>
                             <SelectContent>
@@ -353,7 +354,7 @@ export default function FixedAssetsDetailReport({
                             value={filters.category_id === '' ? '_' : filters.category_id}
                             onValueChange={(v) => applyFilters({ category_id: v === '_' ? '' : v, page: 1 })}
                         >
-                            <SelectTrigger className="h-9">
+                            <SelectTrigger className="h-9 w-[13.5rem]">
                                 <SelectValue placeholder="Categoría" />
                             </SelectTrigger>
                             <SelectContent>
@@ -369,7 +370,7 @@ export default function FixedAssetsDetailReport({
                             value={filters.include_minor ? '1' : '0'}
                             onValueChange={(v) => applyFilters({ include_minor: v === '1', category_id: '', page: 1 })}
                         >
-                            <SelectTrigger className="h-9">
+                            <SelectTrigger className="h-9 w-[11.5rem]">
                                 <SelectValue placeholder="Alcance" />
                             </SelectTrigger>
                             <SelectContent>
