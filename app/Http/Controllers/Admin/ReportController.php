@@ -76,7 +76,7 @@ class ReportController extends Controller
         $this->authorizeView($request);
 
         $filters = $this->invoiceSummaryReport->filtersFromRequest($request);
-        $result = $this->invoiceSummaryReport->paginate($filters);
+        $result = $this->invoiceSummaryReport->paginate($filters, $request);
 
         return Inertia::render('admin/reports/invoice-summary', [
             'rows' => $result['rows'],

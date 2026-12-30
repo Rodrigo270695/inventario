@@ -39,9 +39,9 @@ class InvoiceSummaryReport
             $year = (int) now()->year;
         }
 
-        $perPage = (int) $request->input('per_page', 25);
+        $perPage = (int) $request->input('per_page', 50);
         if (! in_array($perPage, [25, 50, 100], true)) {
-            $perPage = 25;
+            $perPage = 50;
         }
 
         return [
@@ -61,7 +61,7 @@ class InvoiceSummaryReport
      * @param  array<string, mixed>  $filters
      * @return array{rows: list<array<string, mixed>>, totals: array<string, mixed>, pagination: array<string, mixed>}
      */
-    public function paginate(array $filters): array
+    public function paginate(array $filters, ?Request $request = null): array
     {
         $rows = $this->groupedRows($filters);
         $total = count($rows);
@@ -81,7 +81,7 @@ class InvoiceSummaryReport
                 'total' => $total,
                 'from' => $total === 0 ? null : $offset + 1,
                 'to' => $total === 0 ? null : $offset + count($slice),
-                'links' => $this->paginationLinks($page, $lastPage),
+                'links' => $this->paginationLinks($page, $lastPage, $request),
             ],
         ];
     }
@@ -489,19 +489,65 @@ class InvoiceSummaryReport
     /**
      * @return list<array{url: ?string, label: string, active: bool}>
      */
-    private function paginationLinks(int $page, int $lastPage): array
+    private function paginationLinks(int $page, int $lastPage, ?Request $request = null): array
     {
         $links = [
-            ['url' => $page > 1 ? (string) ($page - 1) : null, 'label' => 'Anterior', 'active' => false],
+            ['url' => $page > 1 ? $this->pageUrl($request, $page - 1) : null, 'label' => 'Anterior', 'active' => false],
         ];
 
-        for ($i = 1; $i <= $lastPage; $i++) {
-            $links[] = ['url' => (string) $i, 'label' => (string) $i, 'active' => $i === $page];
+        foreach ($this->pageWindow($page, $lastPage, $request) as $item) {
+            $links[] = $item;
         }
 
-        $links[] = ['url' => $page < $lastPage ? (string) ($page + 1) : null, 'label' => 'Siguiente', 'active' => false];
+        $links[] = ['url' => $page < $lastPage ? $this->pageUrl($request, $page + 1) : null, 'label' => 'Siguiente', 'active' => false];
 
         return $links;
+    }
+
+    /**
+     * @return list<array{url: ?string, label: string, active: bool}>
+     */
+    private function pageWindow(int $page, int $lastPage, ?Request $request = null): array
+    {
+        if ($lastPage <= 7) {
+            $pages = [];
+            for ($i = 1; $i <= $lastPage; $i++) {
+                $pages[] = ['url' => $this->pageUrl($request, $i), 'label' => (string) $i, 'active' => $i === $page];
+            }
+
+            return $pages;
+        }
+
+        $windowStart = max(2, $page - 2);
+        $windowEnd = min($lastPage - 1, $page + 2);
+        $pages = [
+            ['url' => $this->pageUrl($request, 1), 'label' => '1', 'active' => $page === 1],
+        ];
+
+        if ($windowStart > 2) {
+            $pages[] = ['url' => null, 'label' => '...', 'active' => false];
+        }
+
+        for ($i = $windowStart; $i <= $windowEnd; $i++) {
+            $pages[] = ['url' => $this->pageUrl($request, $i), 'label' => (string) $i, 'active' => $i === $page];
+        }
+
+        if ($windowEnd < $lastPage - 1) {
+            $pages[] = ['url' => null, 'label' => '...', 'active' => false];
+        }
+
+        $pages[] = ['url' => $this->pageUrl($request, $lastPage), 'label' => (string) $lastPage, 'active' => $page === $lastPage];
+
+        return $pages;
+    }
+
+    private function pageUrl(?Request $request, int $page): string
+    {
+        if ($request === null) {
+            return (string) $page;
+        }
+
+        return $request->fullUrlWithQuery(['page' => $page]);
     }
 
     private function invoiceFromNotes(string $notes): ?string
