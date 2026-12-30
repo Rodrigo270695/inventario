@@ -30,9 +30,9 @@ const REPORTS = [
     {
         title: 'Libro Activo Fijo SUNAT',
         description: 'Estructura PLE en Excel y TXT para el libro de activos fijos.',
-        href: '#',
+        href: '/admin/reports/sunat-fixed-assets',
         icon: FileText,
-        ready: false,
+        ready: true,
     },
 ];
 
